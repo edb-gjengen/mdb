@@ -118,10 +118,13 @@ def test_calculate_diff_identical_returns_empty(service):
 def test_calculate_diff_format(service):
     zone = make_zone(domain_name="example.com", active_serial=1, serial=2)
     diff = service.calculate_diff("new line\n", "old line\n", zone)
-    assert "*** 1-example.com" in diff
-    assert "--- 2-example.com" in diff
-    assert "! old line" in diff
-    assert "! new line" in diff
+    assert diff.splitlines() == [
+        "--- 1-example.com",
+        "+++ 2-example.com",
+        "@@ -1 +1 @@",
+        "-old line",
+        "+new line",
+    ]
 
 
 def test_normalize_zone_is_idempotent(service):

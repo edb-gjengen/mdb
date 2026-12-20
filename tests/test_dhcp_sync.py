@@ -50,10 +50,13 @@ def test_calculate_diff_identical_returns_empty(service):
 def test_calculate_diff_format(service):
     config = make_config(serial=2, active_serial=1)
     diff = service.calculate_diff(config, "new line\n", "old line\n")
-    assert "*** 1" in diff
-    assert "--- 2" in diff
-    assert "! old line" in diff
-    assert "! new line" in diff
+    assert diff.splitlines() == [
+        "--- 1",
+        "+++ 2",
+        "@@ -1 +1 @@",
+        "-old line",
+        "+new line",
+    ]
 
 
 # --- write_config ---

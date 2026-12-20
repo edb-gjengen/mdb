@@ -1,4 +1,4 @@
-from difflib import context_diff
+from difflib import unified_diff
 from subprocess import getstatusoutput
 
 from mdb.models import DhcpConfig
@@ -18,7 +18,7 @@ class DhcpSyncService:
 
     def calculate_diff(self, config, new, old):
         return "\n".join(
-            context_diff(
+            unified_diff(
                 a=old.splitlines(),
                 b=new.splitlines(),
                 fromfile=str(config.active_serial),

@@ -5,7 +5,7 @@ import stat
 import sys
 import tempfile
 from datetime import datetime
-from difflib import context_diff
+from difflib import unified_diff
 from itertools import chain
 from subprocess import getstatusoutput
 
@@ -230,7 +230,7 @@ class ZoneSyncService:
 
     def calculate_diff(self, new, old, zone):
         return "\n".join(
-            context_diff(
+            unified_diff(
                 a=old.splitlines(),
                 b=new.splitlines(),
                 fromfile=str(zone.domain_active_serial) + "-" + zone.domain_name,
