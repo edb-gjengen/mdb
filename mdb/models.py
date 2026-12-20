@@ -5,7 +5,11 @@ from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from mdb.validators import validate_hostname, validate_macaddr
+from mdb.validators import (
+    validate_hostname,
+    validate_macaddr,
+    validate_record_name,
+)
 
 # The boot file of a PXE installable host. UEFI x86-64 clients, PXE architecture 7 or 9
 # in their vendor class, get the UEFI loader instead.
@@ -159,13 +163,13 @@ class DomainRecord(models.Model):
 
 
 class DomainSrvRecord(DomainRecord):
-    srvce = models.CharField(max_length=64)
-    prot = models.CharField(max_length=64)
-    name = models.CharField(max_length=128)
+    srvce = models.CharField(max_length=64, validators=[validate_record_name])
+    prot = models.CharField(max_length=64, validators=[validate_record_name])
+    name = models.CharField(max_length=128, validators=[validate_record_name])
     priority = models.IntegerField()
     weight = models.IntegerField()
     port = models.IntegerField()
-    target = models.CharField(max_length=256)
+    target = models.CharField(max_length=256, validators=[validate_record_name])
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
 
@@ -177,7 +181,7 @@ class DomainSrvRecord(DomainRecord):
 
 
 class DomainTxtRecord(DomainRecord):
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, validators=[validate_record_name])
     # note that the max length of a TXT record is 255, but
     # bind allows for longer records by splitting them
     # into chunks as: "...255..." "...another 255..."
@@ -193,8 +197,8 @@ class DomainTxtRecord(DomainRecord):
 
 
 class DomainCnameRecord(DomainRecord):
-    name = models.CharField(max_length=256)
-    target = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, validators=[validate_record_name])
+    target = models.CharField(max_length=256, validators=[validate_record_name])
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
 
@@ -206,7 +210,7 @@ class DomainCnameRecord(DomainRecord):
 
 
 class DomainARecord(DomainRecord):
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, validators=[validate_record_name])
     target = models.GenericIPAddressField(protocol="IPv4")
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
@@ -219,7 +223,7 @@ class DomainARecord(DomainRecord):
 
 
 class DomainAAAARecord(DomainRecord):
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, validators=[validate_record_name])
     target = models.GenericIPAddressField(protocol="IPv6")
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)

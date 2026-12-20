@@ -9,6 +9,8 @@ from freezegun import freeze_time
 from mdb.models import (
     DhcpConfig,
     DomainARecord,
+    DomainSrvRecord,
+    DomainTxtRecord,
     Host,
     HostType,
     Interface,
@@ -410,3 +412,36 @@ def test_record_ttl_above_rfc_2181_limit_is_rejected(db_domain):
     record = DomainARecord(domain=db_domain, name="x", target="1.2.3.4", ttl=2**31)
     with pytest.raises(ValidationError):
         record.full_clean()
+
+
+@pytest.mark.parametrize(
+    "name", ["_dmarc.example.org. 300", "a b", "tab\there", " lead"]
+)
+def test_record_name_with_whitespace_is_rejected(db_domain, name):
+    record = DomainTxtRecord(domain=db_domain, name=name, target='"v=DMARC1"')
+    with pytest.raises(ValidationError) as e:
+        record.full_clean()
+    assert "name" in e.value.message_dict
+
+
+@pytest.mark.parametrize(
+    "name", ["@", "_dmarc", "_dmarc.example.org.", "*.example.org."]
+)
+def test_record_names_without_whitespace_are_accepted(db_domain, name):
+    DomainTxtRecord(domain=db_domain, name=name, target='"v=DMARC1"').full_clean()
+
+
+def test_srv_record_checks_every_name_field(db_domain):
+    record = DomainSrvRecord(
+        domain=db_domain,
+        srvce="_imaps ",
+        prot="_tcp x",
+        name="example.org",
+        priority=0,
+        weight=1,
+        port=993,
+        target="mail example.org.",
+    )
+    with pytest.raises(ValidationError) as e:
+        record.full_clean()
+    assert set(e.value.message_dict) == {"srvce", "prot", "target"}
