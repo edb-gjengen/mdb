@@ -140,7 +140,11 @@ class ZoneSyncService:
         # generated content always use the same format.
         new = self.normalize_zone(zone, zone.zone_file_contents())
 
-        self.changes[zone.domain_name]["diff"] = self.calculate_diff(new, old, zone)
+        # The file may be in a format an older mdb or BIND wrote. Normalize it too, or
+        # the diff is the whole file.
+        self.changes[zone.domain_name]["diff"] = self.calculate_diff(
+            new, self.normalize_zone(zone, old), zone
+        )
 
         sys.stdout.write("\t- validating... ")
         status, output = self.check_zone(zone, new)

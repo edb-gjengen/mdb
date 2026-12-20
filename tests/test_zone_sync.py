@@ -240,6 +240,24 @@ def test_sync_zone_records_success_and_diff(db_domain, tmp_path):
     assert change["new_serial"] == 2024010101
 
 
+def test_sync_zone_diff_ignores_the_old_files_format(db_domain, tmp_path):
+    svc = ZoneSyncService(debug=False)
+    svc.checkzone_dir = str(tmp_path)
+    # What mdb wrote before it normalized zone files.
+    with open(db_domain.domain_filename, "w") as f:
+        f.write(db_domain.zone_file_contents())
+    DomainARecord.objects.create(domain=db_domain, name="added", target="1.2.3.4")
+
+    svc.sync_zone(db_domain)
+
+    diff = svc.changes["example.org"]["diff"].splitlines()[2:]
+    removed = [line for line in diff if line.startswith("-")]
+    added = [line for line in diff if line.startswith("+")]
+    assert len(removed) == 1 and "; serial" in removed[0]
+    assert len(added) == 2 and "; serial" in added[0]
+    assert added[1].split() == ["+added.example.org.", "A", "1.2.3.4"]
+
+
 def test_sync_zone_raises_serial_past_live_zone(db_domain, tmp_path):
     """Dynamic updates can leave the live serial above the one mdb generated."""
     with open(db_domain.domain_filename, "w") as f:
