@@ -255,26 +255,32 @@ class Ip6SubnetAdmin(SerialFieldAdminMixin, admin.ModelAdmin):
 class DomainSrvRecordInline(admin.TabularInline):
     model = DomainSrvRecord
     extra = 0
+    # In zone file order: the TTL goes between the name and the data.
+    fields = ["srvce", "prot", "name", "ttl", "priority", "weight", "port", "target"]
 
 
 class DomainTxtRecordInline(admin.TabularInline):
     model = DomainTxtRecord
     extra = 0
+    fields = ["name", "ttl", "target"]
 
 
 class DomainCnameRecordInline(admin.TabularInline):
     model = DomainCnameRecord
     extra = 0
+    fields = ["name", "ttl", "target"]
 
 
 class DomainARecordInline(admin.TabularInline):
     model = DomainARecord
     extra = 0
+    fields = ["name", "ttl", "target"]
 
 
 class DomainAAAARecordInline(admin.TabularInline):
     model = DomainAAAARecord
     extra = 0
+    fields = ["name", "ttl", "target"]
 
 
 @admin.register(Domain)

@@ -3,6 +3,7 @@ import subprocess
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.exceptions import ValidationError
 from freezegun import freeze_time
 
 from mdb.models import (
@@ -371,3 +372,41 @@ def test_write_zone_file_leaves_old_file_when_write_fails(service, tmp_path):
 
     assert path.read_text() == "old\n"
     assert os.listdir(tmp_path) == ["db.example.org"]
+
+
+def test_records_without_ttl_use_the_zone_ttl(db_domain):
+    txt = db_domain.domaintxtrecord_set.get()
+    assert txt.as_record() == '@ TXT "v=spf1 mx ~all"'
+
+
+@freeze_time("2024-01-01 00:00:00")
+def test_zone_file_contents_writes_record_ttls(db_domain):
+    DomainARecord.objects.create(
+        domain=db_domain, name="short", target="1.2.3.4", ttl=60
+    )
+    db_domain.domaincnamerecord_set.update(ttl=120)
+    db_domain.domaintxtrecord_set.update(ttl=300)
+    content = db_domain.zone_file_contents()
+    assert "short 60 IN A 1.2.3.4\n" in content
+    assert "ftp\t120\tIN\tCNAME\twww.example.org.\n" in content
+    assert '@ 300 TXT "v=spf1 mx ~all"\n' in content
+    assert "$TTL 3600\n" in content
+
+
+def test_record_ttls_survive_normalizing_and_validation(db_domain, service):
+    DomainARecord.objects.create(
+        domain=db_domain, name="short", target="1.2.3.4", ttl=60
+    )
+    db_domain.domaintxtrecord_set.update(ttl=300)
+    content = service.normalize_zone(db_domain, db_domain.zone_file_contents())
+    status, output = service.check_zone(db_domain, content)
+    assert status == 0, output
+    # named-compilezone switches $TTL around a record whose TTL differs from the zone's.
+    assert "$TTL 60" in content
+    assert "$TTL 300" in content
+
+
+def test_record_ttl_above_rfc_2181_limit_is_rejected(db_domain):
+    record = DomainARecord(domain=db_domain, name="x", target="1.2.3.4", ttl=2**31)
+    with pytest.raises(ValidationError):
+        record.full_clean()

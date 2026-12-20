@@ -1,6 +1,7 @@
 import datetime
 import ipaddress
 
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -108,7 +109,8 @@ class Domain(models.Model):
         content += "; CNAME records \n"
 
         for cname in self.domaincnamerecord_set.all():
-            content += f"{cname.name}\tIN\tCNAME\t{cname.target}\n"
+            ttl = "" if cname.ttl is None else f"\t{cname.ttl}"
+            content += f"{cname.name}{ttl}\tIN\tCNAME\t{cname.target}\n"
 
         content += "; TXT records \n"
 
@@ -135,7 +137,28 @@ class Domain(models.Model):
         return content
 
 
-class DomainSrvRecord(models.Model):
+class DomainRecord(models.Model):
+    """A record in a domain's zone, with an optional TTL of its own."""
+
+    # RFC 2181 section 8: a TTL is an unsigned 32-bit number with the top bit clear.
+    ttl = models.PositiveIntegerField(
+        "TTL",
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(2**31 - 1)],
+        help_text="Seconds. Empty: the zone's TTL.",
+    )
+
+    class Meta:
+        abstract = True
+
+    @property
+    def ttl_field(self):
+        """The TTL column of the record's line, or nothing for the zone's TTL."""
+        return "" if self.ttl is None else f" {self.ttl}"
+
+
+class DomainSrvRecord(DomainRecord):
     srvce = models.CharField(max_length=64)
     prot = models.CharField(max_length=64)
     name = models.CharField(max_length=128)
@@ -147,13 +170,13 @@ class DomainSrvRecord(models.Model):
     created_date = models.DateTimeField(auto_now_add=True)
 
     def as_record(self):
-        return f"{self.srvce}.{self.prot}.{self.name}. IN SRV {self.priority} {self.weight} {self.port} {self.target}."
+        return f"{self.srvce}.{self.prot}.{self.name}.{self.ttl_field} IN SRV {self.priority} {self.weight} {self.port} {self.target}."
 
     def __str__(self):
         return self.as_record()
 
 
-class DomainTxtRecord(models.Model):
+class DomainTxtRecord(DomainRecord):
     name = models.CharField(max_length=256)
     # note that the max length of a TXT record is 255, but
     # bind allows for longer records by splitting them
@@ -163,46 +186,46 @@ class DomainTxtRecord(models.Model):
     created_date = models.DateTimeField(auto_now_add=True)
 
     def as_record(self):
-        return f"{self.name} TXT {self.target}"
+        return f"{self.name}{self.ttl_field} TXT {self.target}"
 
     def __str__(self):
         return self.as_record()
 
 
-class DomainCnameRecord(models.Model):
+class DomainCnameRecord(DomainRecord):
     name = models.CharField(max_length=256)
     target = models.CharField(max_length=256)
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
 
     def as_record(self):
-        return f"{self.name} IN CNAME {self.target}"
+        return f"{self.name}{self.ttl_field} IN CNAME {self.target}"
 
     def __str__(self):
         return self.as_record()
 
 
-class DomainARecord(models.Model):
+class DomainARecord(DomainRecord):
     name = models.CharField(max_length=256)
     target = models.GenericIPAddressField(protocol="IPv4")
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
 
     def as_record(self):
-        return f"{self.name} IN A {self.target}"
+        return f"{self.name}{self.ttl_field} IN A {self.target}"
 
     def __str__(self):
         return self.as_record()
 
 
-class DomainAAAARecord(models.Model):
+class DomainAAAARecord(DomainRecord):
     name = models.CharField(max_length=256)
     target = models.GenericIPAddressField(protocol="IPv6")
     domain = models.ForeignKey(Domain, models.CASCADE)
     created_date = models.DateTimeField(auto_now_add=True)
 
     def as_record(self):
-        return f"{self.name} IN AAAA {self.target}"
+        return f"{self.name}{self.ttl_field} IN AAAA {self.target}"
 
     def __str__(self):
         return self.as_record()
